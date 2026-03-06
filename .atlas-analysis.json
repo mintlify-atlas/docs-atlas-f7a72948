@@ -1,0 +1,66 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "TOON JSON Converter",
+  "projectDescription": "Bidirectional command-line tool for converting between TOON and JSON/JSONL formats with automatic direction detection",
+  "theme": "palm",
+  "primaryColor": "#2563eb",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get Started",
+        "pages": [
+          "introduction",
+          "installation",
+          "quickstart"
+        ]
+      },
+      {
+        "group": "Usage Guide",
+        "pages": [
+          "usage/cli-reference",
+          "usage/conversion-modes",
+          "usage/options",
+          "usage/batch-conversion"
+        ]
+      },
+      {
+        "group": "TOON Format",
+        "pages": [
+          "toon/overview",
+          "toon/syntax",
+          "toon/arrays",
+          "toon/examples"
+        ]
+      },
+      {
+        "group": "API Reference",
+        "pages": [
+          "api/overview",
+          "api/bidirectional-converter",
+          "api/encoder",
+          "api/parser",
+          "api/options"
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Bidirectional TOON ↔ JSON/JSONL conversion",
+    "Automatic format detection",
+    "Single file and batch folder conversion",
+    "Multiple delimiter options (comma, tab, pipe)",
+    "Key folding and path expansion",
+    "Configurable encoding and decoding options"
+  ],
+  "publicApiSurface": [
+    "toon_json_converter.py CLI",
+    "BidirectionalConverter.convert_file()",
+    "TOONEncoder.encode()",
+    "TOONParser.parse()",
+    "EncodeOptions (indent_size, delimiter, length_marker, key_folding, flatten_depth)",
+    "DecodeOptions (pretty, indent, expand_paths)",
+    "CLI flags: --tab, --pipe, --length-marker, --key-folding, --compact, --expand-paths, --indent"
+  ]
+}
