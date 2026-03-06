@@ -1,80 +1,291 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quick Start
+description: Convert between JSON and TOON formats in minutes with practical examples
 ---
 
-## Get started in three steps
+Get started with TOON JSON Converter by following these quick examples. The converter automatically detects the conversion direction based on file extensions.
 
-Get your documentation site running locally and make your first customization.
+## Your First Conversion
 
-### Step 1: Set up your local environment
+<Steps>
+  <Step title="Prepare sample JSON data">
+    Create a file called `example.json` with some sample data:
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```json example.json
+    {
+      "name": "Alice",
+      "age": 30,
+      "active": true,
+      "scores": [95, 87, 92],
+      "address": {
+        "city": "Portland",
+        "state": "OR"
+      }
+    }
+    ```
+  </Step>
 
-### Step 2: Deploy your changes
+  <Step title="Convert JSON to TOON">
+    Run the converter:
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```bash
+    python toon_json_converter.py example.json
+    ```
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+    This creates `example.toon` with the following content:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```toon example.toon
+    name: Alice
+    age: 30
+    active: true
+    scores[3]: 95,87,92
+    address:
+      city: Portland
+      state: OR
+    ```
 
-### Step 3: Go live
+    <Note>
+      Notice how the array `[95, 87, 92]` is represented as `scores[3]: 95,87,92` - the `[3]` indicates the array length.
+    </Note>
+  </Step>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+  <Step title="Convert back to JSON">
+    Now convert the TOON file back to JSON:
 
-## Next steps
+    ```bash
+    python toon_json_converter.py example.toon output.json
+    ```
 
-Now that you have your docs running, explore these key features:
+    The `output.json` file will contain the original JSON structure, pretty-printed by default.
+  </Step>
+</Steps>
 
-<CardGroup cols={2}>
+## Tabular Data Example
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+TOON format excels at representing tabular data. Here's how arrays of objects are handled:
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+<CodeGroup>
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+```json input.json
+{
+  "users": [
+    {"id": 1, "name": "Alice", "role": "admin"},
+    {"id": 2, "name": "Bob", "role": "user"},
+    {"id": 3, "name": "Carol", "role": "user"}
+  ]
+}
+```
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+```toon output.toon
+users[3]{id,name,role}:
+  1,Alice,admin
+  2,Bob,user
+  3,Carol,"user"
+```
 
-</CardGroup>
+</CodeGroup>
+
+Convert it:
+
+```bash
+python toon_json_converter.py input.json output.toon
+```
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  The header `users[3]{id,name,role}:` tells the parser:
+  - `[3]` - array has 3 items
+  - `{id,name,role}` - each object has these fields in this order
+  - Data rows follow with comma-separated values
 </Note>
+
+## Batch Conversion
+
+### JSONL to Multiple TOON Files
+
+Convert a JSONL (JSON Lines) file where each line is a separate JSON object:
+
+```bash
+python toon_json_converter.py data.jsonl toon_output/
+```
+
+This creates a folder `toon_output/` with files like:
+- `data_0000.toon`
+- `data_0001.toon`
+- `data_0002.toon`
+
+### Folder of TOON Files to JSONL
+
+Convert multiple TOON files back to a single JSONL file:
+
+```bash
+python toon_json_converter.py toon_output/ combined.jsonl
+```
+
+## Conversion Options
+
+Customize your conversions with command-line options:
+
+### Encoding Options (JSON → TOON)
+
+<CodeGroup>
+
+```bash Tab Delimiter
+python toon_json_converter.py data.json data.toon --tab
+```
+
+```bash Pipe Delimiter
+python toon_json_converter.py data.json data.toon --pipe
+```
+
+```bash Length Marker
+python toon_json_converter.py data.json data.toon --length-marker
+# Arrays will be [#3] instead of [3]
+```
+
+```bash Key Folding
+python toon_json_converter.py data.json data.toon --key-folding
+# Nested single-key objects become: outer.inner.leaf: value
+```
+
+</CodeGroup>
+
+### Decoding Options (TOON → JSON)
+
+<CodeGroup>
+
+```bash Compact JSON
+python toon_json_converter.py data.toon data.json --compact
+# No indentation, single-line output
+```
+
+```bash Custom Indentation
+python toon_json_converter.py data.toon data.json --indent 4
+# Use 4 spaces instead of default 2
+```
+
+```bash Expand Paths
+python toon_json_converter.py data.toon data.json --expand-paths
+# Converts dotted keys like "a.b.c" into nested objects
+```
+
+</CodeGroup>
+
+## Using in Python Code
+
+You can also use the converter programmatically:
+
+```python
+from toon_json_converter import (
+    BidirectionalConverter,
+    EncodeOptions,
+    DecodeOptions,
+    Delimiter
+)
+
+# Configure encoding options
+encode_opts = EncodeOptions(
+    indent_size=2,
+    delimiter=Delimiter.COMMA,
+    length_marker=False,
+    key_folding=True
+)
+
+# Configure decoding options
+decode_opts = DecodeOptions(
+    pretty=True,
+    indent=2,
+    expand_paths=False
+)
+
+# Create converter
+converter = BidirectionalConverter(encode_opts, decode_opts)
+
+# Convert files automatically
+converter.convert_file("input.json", "output.toon")
+converter.convert_file("input.toon", "output.json")
+```
+
+### Direct Encoding/Decoding
+
+For working with data in memory:
+
+```python
+from toon_json_converter import TOONEncoder, TOONParser
+import json
+
+# Encode Python data to TOON string
+encoder = TOONEncoder()
+data = {"name": "Alice", "scores": [95, 87, 92]}
+toon_string = encoder.encode(data)
+print(toon_string)
+# Output:
+# name: Alice
+# scores[3]: 95,87,92
+
+# Parse TOON string to Python data
+parser = TOONParser()
+toon_content = """name: Alice
+scores[3]: 95,87,92"""
+result = parser.parse(toon_content)
+print(json.dumps(result, indent=2))
+# Output:
+# {
+#   "name": "Alice",
+#   "scores": [95, 87, 92]
+# }
+```
+
+## Common Patterns
+
+### Primitive Arrays
+
+Arrays of simple values (strings, numbers, booleans) are written inline:
+
+```toon
+tags[4]: python,converter,json,toon
+numbers[5]: 1,2,3,4,5
+flags[3]: true,false,true
+```
+
+### Nested Objects
+
+Objects can be nested naturally:
+
+```toon
+config:
+  database:
+    host: localhost
+    port: 5432
+  cache:
+    enabled: true
+    ttl: 3600
+```
+
+### List of Objects
+
+Arrays containing non-uniform objects or nested structures:
+
+```toon
+items[2]:
+  - name: Item 1
+    tags[2]: new,featured
+  - name: Item 2
+    tags[1]: sale
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="CLI Options" icon="sliders" href="/usage/options">
+    Explore all encoding and decoding options
+  </Card>
+  <Card title="TOON Format" icon="book" href="/toon/overview">
+    Learn the TOON format specification
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/overview">
+    Browse the complete API documentation
+  </Card>
+  <Card title="Examples" icon="lightbulb" href="/toon/examples">
+    See more real-world examples
+  </Card>
+</CardGroup>

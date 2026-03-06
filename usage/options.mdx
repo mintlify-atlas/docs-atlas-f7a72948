@@ -1,0 +1,680 @@
+---
+title: Command-Line Options
+description: Comprehensive guide to all command-line options and flags
+---
+
+## Overview
+
+The TOON JSON Converter provides separate option sets for encoding (JSON → TOON) and decoding (TOON → JSON) operations.
+
+<Note>
+  **Important:** Encoding options only apply when converting TO TOON format. Decoding options only apply when converting TO JSON format.
+</Note>
+
+## General Options
+
+### Output Path
+
+<ParamField path="-o, --output" type="string">
+  Specify the output file or folder path.
+  
+  **Default:** Auto-generated based on input filename
+  
+  **Applies to:** All conversion modes
+  
+  **Source:** toon_json_converter.py:1204-1210
+</ParamField>
+
+#### Usage
+
+```bash
+# Using short flag
+python toon_json_converter.py input.json -o custom_output.toon
+
+# Using long flag
+python toon_json_converter.py input.toon --output result.json
+
+# Positional argument (alternative)
+python toon_json_converter.py input.json output.toon
+```
+
+#### Auto-Generated Paths
+
+When output is omitted, the converter generates the path automatically:
+
+| Input Pattern | Generated Output | Example |
+|---------------|------------------|----------|
+| `*.json` | `*.toon` | `data.json` → `data.toon` |
+| `*.jsonl` | `*_toons/` | `logs.jsonl` → `logs_toons/` |
+| `*.toon` | `*.json` | `config.toon` → `config.json` |
+| `folder/` | `folder.jsonl` | `data_toons/` → `data_toons.jsonl` |
+
+Source reference: `toon_json_converter.py:1061-1076`
+
+## Encoding Options (JSON → TOON)
+
+These options control how JSON data is encoded into TOON format.
+
+### Delimiter Options
+
+<ParamField path="--tab" type="flag">
+  Use tab (`\t`) as the delimiter for tabular array values.
+  
+  **Default:** Comma (`,`)
+  
+  **Applies to:** Tabular arrays (arrays of objects with uniform keys)
+  
+  **Source:** toon_json_converter.py:1215-1216
+  
+  **Data structure:** Sets `EncodeOptions.delimiter = Delimiter.TAB`
+</ParamField>
+
+#### Example: Default Comma Delimiter
+
+**Input JSON:**
+```json
+{
+  "users": [
+    {"name": "Alice", "age": 30, "city": "NYC"},
+    {"name": "Bob", "age": 25, "city": "LA"}
+  ]
+}
+```
+
+**Command:**
+```bash
+python toon_json_converter.py users.json
+```
+
+**Output:**
+```toon
+users[2]{name,age,city}:
+  Alice, 30, NYC
+  Bob, 25, LA
+```
+
+#### Example: Tab Delimiter
+
+**Command:**
+```bash
+python toon_json_converter.py users.json users_tab.toon --tab
+```
+
+**Output:**
+```toon
+users[2 ]{name,age,city}:
+  Alice	30	NYC
+  Bob	25	LA
+```
+
+<Note>
+  **Header marker:** When using `--tab`, the header displays a space marker (` `) to indicate tab-separated values.
+</Note>
+
+<ParamField path="--pipe" type="flag">
+  Use pipe (`|`) as the delimiter for tabular array values.
+  
+  **Default:** Comma (`,`)
+  
+  **Applies to:** Tabular arrays (arrays of objects with uniform keys)
+  
+  **Source:** toon_json_converter.py:1217-1218
+  
+  **Data structure:** Sets `EncodeOptions.delimiter = Delimiter.PIPE`
+</ParamField>
+
+#### Example: Pipe Delimiter
+
+**Command:**
+```bash
+python toon_json_converter.py users.json users_pipe.toon --pipe
+```
+
+**Output:**
+```toon
+users[2|]{name,age,city}:
+  Alice|30|NYC
+  Bob|25|LA
+```
+
+<Note>
+  **Header marker:** When using `--pipe`, the header displays a pipe marker (`|`) inside the brackets.
+</Note>
+
+#### Delimiter Comparison
+
+| Option | Delimiter Character | Header Marker | Use Case |
+|--------|---------------------|---------------|----------|
+| Default | Comma (`,`) | None | Standard CSV-like data |
+| `--tab` | Tab (`\t`) | Space (` `) | Tab-separated values (TSV) |
+| `--pipe` | Pipe (`\|`) | Pipe (`\|`) | Pipe-delimited data |
+
+### Array Length Marker
+
+<ParamField path="--length-marker" type="flag">
+  Add `#` prefix to array length indicators in headers.
+  
+  **Default:** No prefix
+  
+  **Applies to:** All array types (primitive, tabular, list)
+  
+  **Source:** toon_json_converter.py:1219-1220
+  
+  **Data structure:** Sets `EncodeOptions.length_marker = True`
+</ParamField>
+
+#### Example: Without Length Marker (Default)
+
+**Input JSON:**
+```json
+{
+  "tags": ["python", "json", "converter"],
+  "scores": [95, 87, 92]
+}
+```
+
+**Command:**
+```bash
+python toon_json_converter.py data.json
+```
+
+**Output:**
+```toon
+tags[3]: python, json, converter
+scores[3]: 95, 87, 92
+```
+
+#### Example: With Length Marker
+
+**Command:**
+```bash
+python toon_json_converter.py data.json data.toon --length-marker
+```
+
+**Output:**
+```toon
+tags[#3]: python, json, converter
+scores[#3]: 95, 87, 92
+```
+
+#### Benefits
+
+- **Improved readability:** The `#` makes array lengths visually distinct from index notation
+- **Parsing clarity:** Helps distinguish array headers from potential index-based keys
+- **Spec compliance:** Follows TOON optional syntax for array length notation
+
+### Key Folding
+
+<ParamField path="--key-folding" type="flag">
+  Enable key folding for nested single-key objects. Converts chains of objects with single keys into dotted path notation.
+  
+  **Default:** Disabled
+  
+  **Applies to:** Nested objects where each level has exactly one key
+  
+  **Requirements:** Keys must match pattern `[A-Za-z_][A-Za-z0-9_]*` (alphanumeric + underscore, starting with letter/underscore)
+  
+  **Source:** toon_json_converter.py:1221-1222
+  
+  **Data structure:** Sets `EncodeOptions.key_folding = True`
+  
+  **Implementation:** KeyFolder class (toon_json_converter.py:278-306)
+</ParamField>
+
+#### Example: Without Key Folding (Default)
+
+**Input JSON:**
+```json
+{
+  "server": {
+    "config": {
+      "network": {
+        "port": 8080
+      }
+    }
+  }
+}
+```
+
+**Command:**
+```bash
+python toon_json_converter.py config.json
+```
+
+**Output:**
+```toon
+server:
+  config:
+    network:
+      port: 8080
+```
+
+#### Example: With Key Folding
+
+**Command:**
+```bash
+python toon_json_converter.py config.json config.toon --key-folding
+```
+
+**Output:**
+```toon
+server.config.network.port: 8080
+```
+
+#### Key Folding Rules
+
+Key folding applies when **ALL** of these conditions are met:
+
+1. ✅ Object has exactly **one key**
+2. ✅ Key matches pattern `[A-Za-z_][A-Za-z0-9_]*`
+3. ✅ Value is another object (continues the chain)
+
+Key folding **stops** when:
+
+- ❌ Object has multiple keys
+- ❌ Key contains special characters (`.`, `-`, etc.)
+- ❌ Value is not an object (primitive, array, etc.)
+- ❌ Max depth reached (default: infinite)
+
+#### Example: Partial Key Folding
+
+**Input JSON:**
+```json
+{
+  "database": {
+    "connection": {
+      "host": "localhost",
+      "port": 5432
+    }
+  }
+}
+```
+
+**Command:**
+```bash
+python toon_json_converter.py db.json db.toon --key-folding
+```
+
+**Output:**
+```toon
+database.connection:
+  host: localhost
+  port: 5432
+```
+
+<Note>
+  Folding stops at `connection` because the next level has **two keys** (`host` and `port`).
+</Note>
+
+#### Example: Invalid Keys for Folding
+
+**Input JSON:**
+```json
+{
+  "app-config": {
+    "api.endpoint": {
+      "url": "https://api.example.com"
+    }
+  }
+}
+```
+
+**Command:**
+```bash
+python toon_json_converter.py app.json app.toon --key-folding
+```
+
+**Output:**
+```toon
+"app-config":
+  "api.endpoint":
+    url: https://api.example.com
+```
+
+<Note>
+  Key folding doesn't apply because `app-config` contains a hyphen and `api.endpoint` contains a dot.
+</Note>
+
+#### Source Code Reference
+
+```python
+# toon_json_converter.py:281-290
+class KeyFolder:
+    SAFE_SEGMENT_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+    @classmethod
+    def can_fold(cls, key: str, value: Any, depth: int, max_depth: float) -> bool:
+        return (
+            depth < max_depth
+            and cls.SAFE_SEGMENT_PATTERN.match(key) is not None
+            and isinstance(value, dict)
+            and len(value) == 1
+        )
+```
+
+### Combining Encoding Options
+
+You can combine multiple encoding options:
+
+```bash
+python toon_json_converter.py data.json output.toon --pipe --length-marker --key-folding
+```
+
+**Example result:**
+```toon
+server.config.port: 8080
+users[#3|]{name,age}:
+  Alice|30
+  Bob|25
+  Carol|35
+```
+
+## Decoding Options (TOON → JSON)
+
+These options control how TOON data is decoded into JSON format.
+
+### Compact Output
+
+<ParamField path="--compact" type="flag">
+  Output minified JSON without whitespace or indentation.
+  
+  **Default:** Pretty-printed with 2-space indentation
+  
+  **Applies to:** TOON → JSON and Folder → JSONL conversions
+  
+  **Source:** toon_json_converter.py:1228-1229
+  
+  **Data structure:** Sets `DecodeOptions.pretty = False`
+</ParamField>
+
+#### Example: Pretty Output (Default)
+
+**Input:** `data.toon`
+```toon
+name: Alice
+age: 30
+active: true
+```
+
+**Command:**
+```bash
+python toon_json_converter.py data.toon
+```
+
+**Output:** `data.json`
+```json
+{
+  "name": "Alice",
+  "age": 30,
+  "active": true
+}
+```
+
+#### Example: Compact Output
+
+**Command:**
+```bash
+python toon_json_converter.py data.toon data.json --compact
+```
+
+**Output:** `data.json` (single line)
+```json
+{"name":"Alice","age":30,"active":true}
+```
+
+#### Use Cases
+
+| Mode | Use Case |
+|------|----------|
+| **Pretty (default)** | Human-readable output, debugging, configuration files |
+| **Compact** | Minimal file size, API responses, log files, machine processing |
+
+### Indentation
+
+<ParamField path="--indent" type="integer">
+  Set the number of spaces for JSON indentation.
+  
+  **Default:** `2`
+  
+  **Range:** Any positive integer
+  
+  **Ignored when:** Used with `--compact` flag
+  
+  **Source:** toon_json_converter.py:1232-1238
+  
+  **Data structure:** Sets `DecodeOptions.indent`
+</ParamField>
+
+#### Example: Default 2-Space Indentation
+
+**Command:**
+```bash
+python toon_json_converter.py data.toon data.json
+```
+
+**Output:**
+```json
+{
+  "server": {
+    "port": 8080
+  }
+}
+```
+
+#### Example: 4-Space Indentation
+
+**Command:**
+```bash
+python toon_json_converter.py data.toon data.json --indent 4
+```
+
+**Output:**
+```json
+{
+    "server": {
+        "port": 8080
+    }
+}
+```
+
+#### Example: Tab Indentation
+
+<Warning>
+  The converter does not support tab character indentation via a flag. Use `--indent` with space count only.
+</Warning>
+
+To achieve tab indentation, you would need to post-process the output:
+
+```bash
+python toon_json_converter.py data.toon temp.json --indent 1
+sed 's/ /\t/g' temp.json > data.json
+```
+
+### Path Expansion
+
+<ParamField path="--expand-paths" type="flag">
+  Expand dotted keys into nested objects during TOON → JSON conversion.
+  
+  **Default:** Disabled (per TOON spec §13.4)
+  
+  **Applies to:** Keys containing dots (`.`) without brackets
+  
+  **Source:** toon_json_converter.py:1230-1231
+  
+  **Data structure:** Sets `DecodeOptions.expand_paths = True`
+  
+  **Parser reference:** toon_json_converter.py:656-657, 713-716
+</ParamField>
+
+#### Example: Without Path Expansion (Default)
+
+**Input:** `config.toon`
+```toon
+server.host: localhost
+server.port: 8080
+server.ssl.enabled: true
+```
+
+**Command:**
+```bash
+python toon_json_converter.py config.toon
+```
+
+**Output:** `config.json`
+```json
+{
+  "server.host": "localhost",
+  "server.port": 8080,
+  "server.ssl.enabled": true
+}
+```
+
+<Note>
+  By default, dotted keys are treated as literal string keys, not nested paths.
+</Note>
+
+#### Example: With Path Expansion
+
+**Command:**
+```bash
+python toon_json_converter.py config.toon config.json --expand-paths
+```
+
+**Output:** `config.json`
+```json
+{
+  "server": {
+    "host": "localhost",
+    "port": 8080,
+    "ssl": {
+      "enabled": true
+    }
+  }
+}
+```
+
+#### Path Expansion Rules
+
+**Expansion applies when:**
+- ✅ Key contains dots (`.`)
+- ✅ Key does NOT contain brackets (`[`, `]`)
+- ✅ `--expand-paths` flag is set
+
+**Expansion does NOT apply to:**
+- ❌ Keys without dots
+- ❌ Array notation like `items[0]`
+- ❌ When `--expand-paths` is not set (default)
+
+#### Example: Mixed Keys
+
+**Input:** `mixed.toon`
+```toon
+app.name: MyApp
+app.version: 2.0
+metadata: {}
+items[2]: a, b
+```
+
+**Command:**
+```bash
+python toon_json_converter.py mixed.toon --expand-paths
+```
+
+**Output:**
+```json
+{
+  "app": {
+    "name": "MyApp",
+    "version": "2.0"
+  },
+  "metadata": {},
+  "items": ["a", "b"]
+}
+```
+
+<Note>
+  `items[2]` is NOT expanded because it contains brackets (array notation).
+</Note>
+
+#### Source Code Reference
+
+```python
+# toon_json_converter.py:713-716
+if "." in key and "[" not in key and self.expand_paths:
+    self._set_nested_key(obj, key, value)
+else:
+    obj[key] = value
+```
+
+```python
+# toon_json_converter.py:1005-1010
+def _set_nested_key(self, obj: dict, key_path: str, value: Any) -> None:
+    parts = key_path.split(".")
+    current = obj
+    for part in parts[:-1]:
+        current = current.setdefault(part, {})
+    current[parts[-1]] = value
+```
+
+#### Complementary with Key Folding
+
+`--key-folding` (encoding) and `--expand-paths` (decoding) are complementary:
+
+**Round-trip example:**
+
+```bash
+# Start with nested JSON
+echo '{"a":{"b":{"c":1}}}' > input.json
+
+# Encode with key folding
+python toon_json_converter.py input.json temp.toon --key-folding
+# Result: a.b.c: 1
+
+# Decode with path expansion
+python toon_json_converter.py temp.toon output.json --expand-paths
+# Result: {"a":{"b":{"c":1}}}
+
+# Verify round-trip
+diff input.json output.json  # Should be identical (ignoring whitespace)
+```
+
+### Combining Decoding Options
+
+You can combine decoding options:
+
+```bash
+python toon_json_converter.py data.toon output.json --indent 4 --expand-paths
+```
+
+<Note>
+  Combining `--compact` with `--indent` will ignore the `--indent` value since compact mode removes all whitespace.
+</Note>
+
+## Option Scope Summary
+
+| Option | Applies When | Ignored When |
+|--------|--------------|---------------|
+| `--tab` | Converting JSON/JSONL → TOON | Converting TOON → JSON |
+| `--pipe` | Converting JSON/JSONL → TOON | Converting TOON → JSON |
+| `--length-marker` | Converting JSON/JSONL → TOON | Converting TOON → JSON |
+| `--key-folding` | Converting JSON/JSONL → TOON | Converting TOON → JSON |
+| `--compact` | Converting TOON → JSON/JSONL | Converting JSON → TOON |
+| `--indent` | Converting TOON → JSON/JSONL (without `--compact`) | Converting JSON → TOON, or with `--compact` |
+| `--expand-paths` | Converting TOON → JSON/JSONL | Converting JSON → TOON |
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Batch Conversion" icon="layer-group" href="/usage/batch-conversion">
+    Learn batch processing workflows
+  </Card>
+  <Card title="Conversion Modes" icon="rotate" href="/usage/conversion-modes">
+    Understand all four conversion modes
+  </Card>
+  <Card title="CLI Reference" icon="terminal" href="/usage/cli-reference">
+    Complete CLI command reference
+  </Card>
+  <Card title="TOON Format" icon="book" href="/format/overview">
+    Deep dive into TOON format specification
+  </Card>
+</CardGroup>
